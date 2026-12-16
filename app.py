@@ -103,12 +103,13 @@ st.set_page_config(page_title="AI 법정 공방 - 속기록 역공 에디션", p
 st.title("⚖️ AI 법정 공방: 말도 안 되는 죄목 변호하기")
 st.caption("당신이 채팅창에 남긴 모든 말은 '법정 속기록'에 박제되어, 검사의 역공 증거로 쓰입니다.")
 
-api_key = os.environ.get("GEMINI_API_KEY", "")
+api_key = os.environ.get("GEMINI_API_KEY", "") or st.secrets.get("GEMINI_API_KEY", "")
 with st.sidebar:
-    st.header("🏛️ 법정 설정")
-    input_key = st.text_input("Gemini API Key", value=api_key, type="password")
-    if input_key:
-        api_key = input_key.strip()
+    st.header("🏛️ 법정 설정"
+    if not api_key:
+        input_key = st.text_input("Gemini API Key", value="", type="password")
+        if input_key:
+            api_key = input_key.strip()
 
     selected_model = st.selectbox("기본 모델 (503 시 자동 대체)", [PRIMARY_MODEL, FALLBACK_MODEL])
     selected_preset = st.selectbox("기소 죄목 선택", list(PRESET_CHARGES.keys()))
