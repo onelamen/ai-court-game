@@ -105,7 +105,7 @@ st.caption("당신이 채팅창에 남긴 모든 말은 '법정 속기록'에 �
 
 api_key = os.environ.get("GEMINI_API_KEY", "") or st.secrets.get("GEMINI_API_KEY", "")
 with st.sidebar:
-    st.header("🏛️ 법정 설정"
+    st.header("🏛️ 법정 설정")
     if not api_key:
         input_key = st.text_input("Gemini API Key", value="", type="password")
         if input_key:
