@@ -253,9 +253,22 @@ elif st.session_state.messages and (prompt := st.chat_input("앞선 진술과 �
                 preferred_model=selected_model,
             )
 
-        st.session_state.turn = result["turn"]
-        st.session_state.guilty_score = max(0, min(100, result["guilty_score"]))
-        st.session_state.verdict_status = result["verdict_status"]
+        next_turn = result.get("turn")
+        if not isinstance(next_turn, int) or next_turn <= current_round:
+            next_turn = current_round + 1
+        st.session_state.turn = next_turn
+
+        new_score = max(0, min(100, int(result.get("guilty_score", st.session_state.guilty_score))))
+        st.session_state.guilty_score = new_score
+
+        verdict = result.get("verdict_status", "ONGOING")
+        if new_score <= 15 and verdict == "ONGOING":
+            verdict = "NOT_GUILTY"
+        elif new_score >= 95 and verdict == "ONGOING":
+            verdict = "GUILTY"
+        elif st.session_state.turn > MAX_TURNS and verdict == "ONGOING":
+            verdict = "GUILTY" if new_score >= 50 else "NOT_GUILTY"
+        st.session_state.verdict_status = verdict
 
         contradiction_box = ""
         if result["contradiction_found"]:
