@@ -63,6 +63,18 @@ SYSTEM_PROMPT = f"""
    - 그 외에는 verdict_status = "ONGOING"
 """
 
+def get_gemini_api_key() -> str:
+    env_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if env_key:
+        return env_key
+    try:
+        secret_key = str(st.secrets.get("GEMINI_API_KEY", "")).strip()
+        if secret_key:
+            return secret_key
+    except Exception:
+        pass
+    return ""
+
 def call_court_with_retry(api_key: str, prompt_text: str, preferred_model: str, max_retries: int = 2) -> tuple[dict, str]:
     client = genai.Client(api_key=api_key)
     models_to_try = [preferred_model]
@@ -103,7 +115,7 @@ st.set_page_config(page_title="AI 법정 공방 - 속기록 역공 에디션", p
 st.title("⚖️ AI 법정 공방: 말도 안 되는 죄목 변호하기")
 st.caption("당신이 채팅창에 남긴 모든 말은 '법정 속기록'에 박제되어, 검사의 역공 증거로 쓰입니다.")
 
-api_key = os.environ.get("GEMINI_API_KEY", "") or st.secrets.get("GEMINI_API_KEY", "")
+api_key = get_gemini_api_key()
 with st.sidebar:
     st.header("🏛️ 법정 설정")
     if not api_key:
@@ -196,7 +208,7 @@ with st.sidebar:
         st.caption("아직 기록된 피고인 진술이 없습니다.")
 
 if not st.session_state.messages:
-    st.info("👈 왼쪽 사이드바에 **Gemini API Key**를 입력하고 죄목을 고른 뒤 **[개정 선언 (새 재판 시작)]**을 눌러주세요!")
+    st.info("👈 왼쪽 사이드바에서 죄목을 고른 뒤 **[개정 선언 (새 재판 시작)]**을 눌러주세요!")
 
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
