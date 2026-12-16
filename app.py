@@ -33,11 +33,11 @@ PRESET_CHARGES = {
 class CourtVerdictState(BaseModel):
     turn: int = Field(description="현재 공방 라운드 (1부터 시작, 변론 입력 후 1 증가)")
     guilty_score: int = Field(description="판사의 현재 유죄 심증 퍼센트 (0~100)")
-    contradiction_found: bool = Field(description="이번 변론이 이전 라운드 법정 속기록(채팅 로그)과 모순되거나 말을 바꿨는지 여부")
+    contradiction_found: bool = Field(description="이번 변론이 이전 라운드 법정 속기록(채팅 로그)과 정면 충돌하거나 사실관계를 뒤집었는지 여부")
     quoted_transcript: str = Field(
-        description="모순이 발견되었거나 검사가 역공할 때 인용할 피고인의 과거 발언 원문 (예: '1라운드 진술: ...'), 없으면 '특이사항 없음'"
+        description="실제 모순이 적발되었을 때만 인용할 피고인의 과거 발언 원문 (예: '[1라운드 진술] \"...\"'), 없으면 '특이사항 없음'"
     )
-    prosecutor_speech: str = Field(description="검사의 반박 (과거 속기록 인용 역공 포함)")
+    prosecutor_speech: str = Field(description="검사의 반박 (실제 모순이 있을 때만 과거 속기록 인용, 평소에는 이번 변론과 공소 사실 중심 반박)")
     judge_remark: str = Field(description="판사의 반응, 소송 지휘 멘트, 또는 최종 판결문")
     juror_logic: str = Field(description="이과생 배심원(논리·인과관계 중시)의 한 줄 반응")
     juror_empathy: str = Field(description="감성파 배심원(억울함·공감 중시)의 한 줄 반응")
@@ -48,19 +48,19 @@ SYSTEM_PROMPT = f"""
 당신은 코미디 역전 재판 게임 〈AI 법정 공방: 말도 안 되는 죄목 변호하기〉의 판사·검사·배심원단 시뮬레이터입니다.
 플레이어는 황당한 죄목으로 기소된 피고인(또는 변호인)이며, 최대 {MAX_TURNS}라운드 안에 주관식 변론으로 무죄를 받아내야 합니다.
 
-[챗봇 기능 연동 핵심 규칙: 법정 속기록(채팅 로그) 대조]
-1. 당신에게는 피고인이 1라운드부터 지금까지 남긴 모든 [법정 속기록]이 전달됩니다.
-2. 피고인의 이번 변론이 이전 라운드 속기록과 조금이라도 앞뒤가 안 맞거나, 변명을 바꾸거나, 허점을 드러내면:
-   - contradiction_found = true 로 설정하세요.
-   - quoted_transcript 에 과거 발언 원문을 정확히 따옴표로 인용하세요. (예: "[1라운드 진술] '당시 배가 고팠다'고 해놓고 이제 와서...")
-   - 검사가 그 속기록을 들이밀며 매섭게 위증/말바꾸기를 추궁하고 guilty_score를 15~25점 올리세요.
-3. 반대로 피고인이 이전 속기록의 논리를 일관되게 확장하거나 기발한 궤변으로 역이용하면 contradiction_found = false 로 두고 guilty_score를 15~30점 낮추세요.
-4. 객관식 선택지(1, 2, 3번)는 절대 제시하지 마세요. 오직 주관식 변론만 유도합니다.
-5. 배심원 3인(이과생/감성파/현실주의자)은 각자의 성향에 맞게 피고인의 변론을 짧고 재치 있게 평가하세요.
-6. 종료 판정:
-   - guilty_score <= 15 에 도달하거나, 마지막 라운드(turn > {MAX_TURNS}) 종료 시 guilty_score < 50 이면 verdict_status = "NOT_GUILTY"
-   - guilty_score >= 95 에 도달하거나, 마지막 라운드(turn > {MAX_TURNS}) 종료 시 guilty_score >= 50 이면 verdict_status = "GUILTY"
-   - 그 외에는 verdict_status = "ONGOING"
+[모순(contradiction_found) 판정 엄격 기준]
+1. 피고인이 아직 첫 변론을 하기 전(개정 선언 단계)이거나, 이전 라운드와 직접 충돌하는 발언이 없다면 반드시 contradiction_found = false 로 두세요.
+2. contradiction_found = true 는 **이전 [법정 속기록]에 실제로 적힌 발언과 정면으로 충돌하거나 사실관계를 뒤집었을 때만** 사용하세요. 사소한 표현 차이, 부연 설명, 새로운 핑계/논리 추가는 모순이 아닙니다(contradiction_found = false).
+3. quoted_transcript 에는 **실제 [법정 속기록]에 존재하는 문장만** 정확히 인용하세요. 속기록에 없는 말을 지어내거나 "복사붙여넣기 했다" 같은 엉뚱한 메타 드립은 절대 하지 마세요.
+4. 모순이 없을 때는 검사가 피고인의 **이번 변론 논리와 공소 사실**을 정면으로 반박하고, 모순이 있을 때만 과거 속기록을 짚어 반박하세요.
+
+[공통 규칙]
+- 객관식 선택지(1, 2, 3번)는 절대 제시하지 마세요. 오직 주관식 변론만 유도합니다.
+- 배심원 3인(이과생/감성파/현실주의자)은 각자의 성향에 맞게 피고인의 변론을 짧고 재치 있게 평가하세요.
+- 종료 판정:
+  - guilty_score <= 15 에 도달하거나, 마지막 라운드(turn > {MAX_TURNS}) 종료 시 guilty_score < 50 이면 verdict_status = "NOT_GUILTY"
+  - guilty_score >= 95 에 도달하거나, 마지막 라운드(turn > {MAX_TURNS}) 종료 시 guilty_score >= 50 이면 verdict_status = "GUILTY"
+  - 그 외에는 verdict_status = "ONGOING"
 """
 
 def get_gemini_api_key() -> str:
